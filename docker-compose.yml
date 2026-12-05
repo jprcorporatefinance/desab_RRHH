@@ -1,0 +1,82 @@
+# RRHH DESAB — despliegue con Docker Compose.
+#
+# Servicios (nombres únicos para poder sumarse a la «suite» DESAB sin chocar con la plataforma):
+#   rrhh-db        PostgreSQL 16 (volumen rrhh_db)
+#   rrhh-api       FastAPI (puerto interno 8000; volumen rrhh_archivos en /data)
+#   rrhh-web       nginx con la PWA: sirve el frontend y deriva /api/ a rrhh-api. PUERTO INTERNO 80: es el que
+#                  tiene que apuntar el proxy (Caddy de la suite) → http://rrhh-web:80
+#   rrhh-respaldo  pg_dump + archivos todos los días, guarda 30 días (volumen rrhh_respaldos)
+#   caddy / tunel  sólo si la app se instala SOLA (perfiles «caddy» o «tunel»); con la suite no se usan.
+#
+# Primera vez: ver docs/INSTALACION.md (seed, importación del organigrama y claves provisorias).
+# La geolocalización y la cámara del celular SÓLO funcionan con HTTPS: siempre detrás de un proxy con certificado.
+name: desab-rrhh
+
+services:
+  rrhh-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: rrhh
+      POSTGRES_USER: rrhh
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?definir DB_PASSWORD en .env}
+    volumes: [rrhh_db:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U rrhh"], interval: 10s, retries: 5 }
+
+  rrhh-api:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://rrhh:${DB_PASSWORD}@rrhh-db:5432/rrhh
+      STORAGE_DIR: /data
+      SIGNING_KEY_PATH: /data/keys/empleador_rsa.pem
+    volumes: [rrhh_archivos:/data]
+    depends_on: { rrhh-db: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/salud', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  rrhh-web:
+    build: ./frontend
+    restart: unless-stopped
+    expose: ["80"]
+    depends_on: [rrhh-api]
+
+  rrhh-respaldo:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: { PGPASSWORD: "${DB_PASSWORD}" }
+    volumes: [rrhh_respaldos:/respaldos, rrhh_archivos:/data:ro]
+    entrypoint: ["/bin/sh", "-c", "while true; do d=$$(date +%F); pg_dump -h rrhh-db -U rrhh rrhh | gzip > /respaldos/rrhh_$$d.sql.gz; tar czf /respaldos/archivos_$$d.tgz -C /data . ; find /respaldos -mtime +30 -delete; sleep 86400; done"]
+    depends_on: [rrhh-db]
+
+  # --- sólo para instalar la app SOLA (sin la suite) ---
+  caddy:
+    profiles: [caddy]
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes: [./ops/Caddyfile:/etc/caddy/Caddyfile:ro, caddy:/data]
+    environment: { RRHH_DOMINIO: "${RRHH_DOMINIO:-rrhh.desab.local}" }
+    depends_on: [rrhh-web]
+
+  # Link público SIN abrir puertos: túnel de Cloudflare (CLOUDFLARE_TUNNEL_TOKEN en .env; servicio http://rrhh-web:80).
+  tunel:
+    profiles: [tunel]
+    image: cloudflare/cloudflared:2024.12.2
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment: { TUNNEL_TOKEN: "${CLOUDFLARE_TUNNEL_TOKEN:-}" }
+    depends_on: [rrhh-web]
+
+  # Transcripción de reuniones dentro del servidor (opcional; sin enviar audio afuera).
+  # whisper:
+  #   image: fedirz/faster-whisper-server:latest-cpu
+  #   restart: unless-stopped
+  #   environment: { WHISPER__MODEL: "Systran/faster-whisper-medium" }
+
+volumes: { rrhh_db: {}, rrhh_archivos: {}, rrhh_respaldos: {}, caddy: {} }

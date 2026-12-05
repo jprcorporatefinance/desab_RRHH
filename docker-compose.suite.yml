@@ -1,0 +1,13 @@
+# Suma rrhh-web a la red externa de la suite DESAB: el Caddy de la suite lo alcanza como http://rrhh-web:80.
+# Uso, si RRHH corre como proyecto aparte de la suite:
+#   docker network create desab_suite        (una sola vez; o la red que use la suite, en SUITE_RED)
+#   docker compose -f docker-compose.yml -f docker-compose.suite.yml up -d --build
+# Si el compose de la suite incluye este proyecto con «include:», este archivo no hace falta.
+services:
+  rrhh-web:
+    networks: [default, suite]
+
+networks:
+  suite:
+    external: true
+    name: ${SUITE_RED:-desab_suite}

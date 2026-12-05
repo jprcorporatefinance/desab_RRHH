@@ -1,0 +1,46 @@
+# Datos de DESAB (bases, archivos, claves, legajos): nunca al repositorio ni al paquete
+datos/
+datos_demo/
+storage/
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+claves*.csv
+claves*.txt
+usuarios_iniciales.txt
+LINK.txt
+*.log
+
+# Secretos y archivos cifrados
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.enc
+*.gpg
+*.age
+
+# Entornos y compilados
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+frontend/node_modules/
+frontend/dist/
+
+# Scripts del arranque provisorio en la PC (túnel temporal de Cloudflare): no son para el servidor
+iniciar_provisorio.ps1
+reiniciar_app.ps1
+*.exe
+
+# Varios
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
