@@ -35,6 +35,10 @@ class Settings:
     # Segundo factor obligatorio para RRHH, contable, Dirección y admin (desactivar sólo en pruebas).
     mfa_obligatorio: bool = _env("MFA_OBLIGATORIO", "1") == "1"
 
+    # Token compartido con la plataforma de la Dirección (el mismo valor en el .env de las dos apps) para leer el presupuesto de
+    # personal por la red interna de la suite (GET /api/suite/personal). Vacío = no se comparte nada.
+    suite_token: str | None = _env("DESAB_SUITE_TOKEN")
+
     cors_origins: list[str] = (_env("CORS_ORIGINS", "") or "").split(",") if _env("CORS_ORIGINS") else []
 
 

@@ -399,3 +399,26 @@ def test_presupuesto_de_personal():
     vg = client.get(f"/api/presupuesto/personal?ejercicio={ej}", headers=ger_h).json()
     assert vg["puede_editar"] is False and {s["id"] for s in vg["sucursales"]} <= {3, 4, 13, 54}
     assert client.get("/api/auditoria", headers=dir_h).json()["integridad_ok"] is True
+
+
+def test_suite_personal_para_la_direccion():
+    """La Dirección lee el presupuesto de personal sólo con el token de la suite y sin pasar por el proxy público."""
+    from app.config import settings
+    viejo = settings.suite_token
+    try:
+        settings.suite_token = None
+        assert client.get("/api/suite/personal?ejercicio=2027").status_code == 503
+        settings.suite_token = "t" * 32
+        assert client.get("/api/suite/personal?ejercicio=2027").status_code == 401
+        assert client.get("/api/suite/personal?ejercicio=2027", headers={"X-Suite-Token": "malo"}).status_code == 401
+        assert client.get("/api/suite/personal?ejercicio=2027",
+                          headers={"X-Suite-Token": "t" * 32, "X-Forwarded-For": "1.2.3.4"}).status_code == 404
+        r = client.get("/api/suite/personal?ejercicio=2027", headers={"X-Suite-Token": "t" * 32})
+        assert r.status_code == 200, r.text
+        v = r.json()
+        assert v["ejercicio"] == 2027 and len(v["meses"]) == 12 and "sucursales" in v and "puede_editar" not in v
+        if v["sucursales"]:
+            s = v["sucursales"][0]
+            assert {"id", "nombre", "negocio", "meses", "ppto", "real"} <= set(s) and "empleados" not in s
+    finally:
+        settings.suite_token = viejo

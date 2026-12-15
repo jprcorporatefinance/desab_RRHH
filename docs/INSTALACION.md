@@ -37,7 +37,7 @@ Copiar `.env.example` a `.env`. **Obligatorias:**
 
 **Recomendadas:** `MFA_OBLIGATORIO=1` (segundo factor para RRHH, Dirección y admin; 0 sólo en pruebas), `SMTP_*` y `MAIL_DIRECCION` (informe mensual y minutas), `CLARION_DSN` (lectura de Clarion, mismo usuario de sólo lectura que el MCP), `TZ_OFFSET_HOURS=-3`.
 
-**Opcionales:** `ANTHROPIC_API_KEY` (lectura de acuerdos paritarios y minutas con IA), `TRANSCRIPCION_URL` (Whisper), `JITSI_URL`, `ARCA_*` (cuando haya API), `RRHH_DOMINIO` / `CLOUDFLARE_TUNNEL_TOKEN` (sólo si se instala sola), `SUITE_RED` (red externa de la suite, por defecto `desab_suite`).
+**Opcionales:** `ANTHROPIC_API_KEY` (lectura de acuerdos paritarios y minutas con IA), `TRANSCRIPCION_URL` (Whisper), `JITSI_URL`, `ARCA_*` (cuando haya API), `RRHH_DOMINIO` / `CLOUDFLARE_TUNNEL_TOKEN` (sólo si se instala sola), `SUITE_RED` (red externa de la suite, por defecto `desab_suite`). `DESAB_SUITE_TOKEN` (para que la Dirección lea el presupuesto de personal: ver sección 4).
 
 ## 4. Instalación con la suite DESAB (Caddy de la suite)
 
@@ -61,6 +61,11 @@ rrhh.desab.com.ar {
 Alternativa: si el compose de la suite usa `include:` con este `docker-compose.yml`, no hace falta `docker-compose.suite.yml` (los nombres de servicio `rrhh-*` no chocan con los de la plataforma). En ese caso los perfiles `caddy` y `tunel` de este archivo no se activan.
 
 **Instalación sola** (sin la suite): `docker compose --profile caddy up -d --build` (Caddy propio en 80/443 con `RRHH_DOMINIO`) o `--profile tunel` (túnel de Cloudflare, sin abrir puertos).
+
+**Presupuesto de personal para la Dirección.** Generá un token con `openssl rand -hex 32` y ponelo como `DESAB_SUITE_TOKEN`
+en el `.env` de RRHH y en el `.env` de la plataforma de la Dirección (el mismo valor). Con `docker-compose.suite.yml`,
+`rrhh-api` también entra a la red de la suite y la Dirección lo lee en `http://rrhh-api:8000/api/suite/personal`.
+El nginx público responde 404 en `/api/suite/`: el presupuesto nunca sale por el acceso web ni por el túnel.
 
 ## 5. Carga inicial: administrador y organigrama
 
