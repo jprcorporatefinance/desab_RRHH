@@ -106,11 +106,15 @@ def test_recorrido_completo():
 
     # 4) liquidación con circuito de firmas
     periodo = ayer.strftime("%Y-%m")
+    rc = client.get(f"/api/tablero/recorrido?periodo={periodo}", headers=rrhh_h).json()
+    assert rc["liquidacion"] is None and rc["nodos"][1]["e"] == "pend" and len(rc["nodos"]) == 9
     liq = client.post("/api/liquidaciones", headers=rrhh_h, json={"periodo": periodo, "fecha_pago": str(date.today())}).json()
     r = client.post(f"/api/liquidaciones/{liq['id']}/calcular", headers=rrhh_h)
     assert r.status_code == 200, r.text
     d = r.json()
     assert d["personas"] == 7 and d["estado"] == "CALCULADA"
+    rc = {n["id"]: n for n in client.get(f"/api/tablero/recorrido?periodo={periodo}", headers=ger_h).json()["nodos"]}
+    assert rc["calculo"]["e"] == "ok" and rc["gerencias"]["e"] == "av" and rc["direccion"]["e"] == "pend"
     # la Dirección no puede saltear a las gerencias
     assert client.post(f"/api/liquidaciones/{liq['id']}/avanzar", headers=dir_h,
                        json={"destino": "FIRMADA_DIRECCION"}).status_code == 409
@@ -153,6 +157,12 @@ def test_recorrido_completo():
     r = client.post(f"/api/liquidaciones/{liq['id']}/conciliar", headers=rrhh_h,
                     files={"archivo": ("extracto.csv", "\n".join(lineas).encode(), "text/csv")})
     assert r.json()["diferencias"] == 0 and r.json()["pago_estado"] == "conciliado"
+    rc = client.get(f"/api/tablero/recorrido?periodo={periodo}", headers=dir_h).json()
+    est = {n["id"]: n["e"] for n in rc["nodos"]}
+    assert est["direccion"] == "ok" and est["banco"] == "ok" and est["arca"] == "av" and rc["actual"] in ("novedades", "arca")
+    assert client.post(f"/api/procedimientos/mensual/{liq['id']}/7", headers=rrhh_h, json={"hecho": True}).status_code == 200
+    arca = next(n for n in client.get(f"/api/tablero/recorrido?periodo={periodo}", headers=rrhh_h).json()["nodos"] if n["id"] == "arca")
+    assert arca["t"].startswith("1 de 5") and arca["pasos"][0]["hecho"]
 
     # 8) propuestas a Clarion: Contabilidad aprueba, Sistemas registra con el N° de asiento
     props = client.get("/api/clarion/propuestas", headers=cont_h).json()
