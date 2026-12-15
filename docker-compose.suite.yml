@@ -6,6 +6,10 @@
 services:
   rrhh-web:
     networks: [default, suite]
+  # la plataforma de la Dirección lee el presupuesto de personal directo de la API (http://rrhh-api:8000/api/suite/...),
+  # con el token DESAB_SUITE_TOKEN; el nginx público no deja pasar /api/suite/
+  rrhh-api:
+    networks: [default, suite]
 
 networks:
   suite:
