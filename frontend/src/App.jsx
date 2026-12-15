@@ -5,6 +5,7 @@ import Login, { CambiarClave, SegundoFactor } from './pages/Login'
 import Fichar, { Kiosco } from './pages/Fichar'
 import { MisNovedades, MisRecibos, MisObjetivos, Verificar } from './pages/Empleado'
 import Tablero from './pages/Tablero'
+import Recorrido from './pages/Recorrido'
 import { Personas, Legajo } from './pages/Personas'
 import { Asistencia, Aprobaciones, Vacaciones } from './pages/Asistencia'
 import { Liquidaciones, LiquidacionDetalle } from './pages/Liquidaciones'
@@ -18,7 +19,7 @@ const MENU = [
   { g: 'Mi espacio', items: [['/fichar', 'Fichar', 'all'], ['/mis-novedades', 'Mis novedades', 'all'], ['/mis-recibos', 'Mis recibos', 'all'],
     ['/mis-objetivos', 'Mis objetivos', 'all'], ['/reuniones', 'Reuniones', 'all']] },
   { g: 'Comunidad', items: [['/muro', 'Muro', 'all'], ['/organigrama', 'Organigrama', 'all']] },
-  { g: 'Gestión', items: [['/tablero', 'Tablero en vivo', 'jefe,gerente,rrhh,direccion'], ['/aprobaciones', 'Aprobaciones', 'jefe,gerente,rrhh'],
+  { g: 'Gestión', items: [['/recorrido', 'El mes de sueldos', 'gerente,rrhh,direccion,contable'], ['/tablero', 'Tablero en vivo', 'jefe,gerente,rrhh,direccion'], ['/aprobaciones', 'Aprobaciones', 'jefe,gerente,rrhh'],
     ['/asistencia', 'Asistencia', 'jefe,gerente,rrhh,direccion'], ['/vacaciones', 'Vacaciones', 'jefe,gerente,rrhh,direccion'],
     ['/personas', 'Personas y legajos', 'jefe,gerente,rrhh,direccion'], ['/desempeno', 'Desempeño', 'jefe,gerente,rrhh,direccion']] },
   { g: 'Liquidación', items: [['/liquidaciones', 'Liquidaciones', 'gerente,rrhh,direccion'], ['/convenios', 'Convenios y paritarias', 'rrhh'],
@@ -69,7 +70,7 @@ export default function App() {
   if (usuario.rol === 'kiosco') return <BrowserRouter><Routes><Route path="*" element={<Kiosco usuario={usuario} />} /></Routes></BrowserRouter>
   if (usuario.debe_cambiar_clave) return <div className="login"><div className="card"><CambiarClave onListo={() => setUsuario({ ...usuario, debe_cambiar_clave: false })} /></div></div>
   if (usuario.mfa_requerido && !usuario.totp_activo) return <div className="login"><div className="card" style={{ maxWidth: 460 }}><SegundoFactor obligatorio onListo={(u) => setUsuario(u)} /></div></div>
-  const inicio = ['direccion', 'rrhh', 'gerente', 'admin'].includes(usuario.rol) ? '/tablero' : usuario.rol === 'contable' ? '/contabilidad' : usuario.empleado ? '/fichar' : '/muro'
+  const inicio = ['direccion', 'rrhh', 'gerente', 'admin'].includes(usuario.rol) ? '/recorrido' : usuario.rol === 'contable' ? '/contabilidad' : usuario.empleado ? '/fichar' : '/muro'
   return (
     <BrowserRouter>
       <Layout usuario={usuario}>
@@ -79,6 +80,7 @@ export default function App() {
           <Route path="/mis-novedades" element={<MisNovedades />} />
           <Route path="/mis-recibos" element={<MisRecibos />} />
           <Route path="/mis-objetivos" element={<MisObjetivos />} />
+          <Route path="/recorrido" element={<Recorrido usuario={usuario} />} />
           <Route path="/tablero" element={<Tablero usuario={usuario} />} />
           <Route path="/aprobaciones" element={<Aprobaciones usuario={usuario} />} />
           <Route path="/asistencia" element={<Asistencia usuario={usuario} />} />
