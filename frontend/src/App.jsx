@@ -6,6 +6,7 @@ import Fichar, { Kiosco } from './pages/Fichar'
 import { MisNovedades, MisRecibos, MisObjetivos, Verificar } from './pages/Empleado'
 import Tablero from './pages/Tablero'
 import Recorrido from './pages/Recorrido'
+import Presupuesto from './pages/Presupuesto'
 import { Personas, Legajo } from './pages/Personas'
 import { Asistencia, Aprobaciones, Vacaciones } from './pages/Asistencia'
 import { Liquidaciones, LiquidacionDetalle } from './pages/Liquidaciones'
@@ -19,7 +20,7 @@ const MENU = [
   { g: 'Mi espacio', items: [['/fichar', 'Fichar', 'all'], ['/mis-novedades', 'Mis novedades', 'all'], ['/mis-recibos', 'Mis recibos', 'all'],
     ['/mis-objetivos', 'Mis objetivos', 'all'], ['/reuniones', 'Reuniones', 'all']] },
   { g: 'Comunidad', items: [['/muro', 'Muro', 'all'], ['/organigrama', 'Organigrama', 'all']] },
-  { g: 'Gestión', items: [['/recorrido', 'El mes de sueldos', 'gerente,rrhh,direccion,contable'], ['/tablero', 'Tablero en vivo', 'jefe,gerente,rrhh,direccion'], ['/aprobaciones', 'Aprobaciones', 'jefe,gerente,rrhh'],
+  { g: 'Gestión', items: [['/recorrido', 'El mes de sueldos', 'gerente,rrhh,direccion,contable'], ['/presupuesto', 'Presupuesto de personal', 'gerente,rrhh,direccion'], ['/tablero', 'Tablero en vivo', 'jefe,gerente,rrhh,direccion'], ['/aprobaciones', 'Aprobaciones', 'jefe,gerente,rrhh'],
     ['/asistencia', 'Asistencia', 'jefe,gerente,rrhh,direccion'], ['/vacaciones', 'Vacaciones', 'jefe,gerente,rrhh,direccion'],
     ['/personas', 'Personas y legajos', 'jefe,gerente,rrhh,direccion'], ['/desempeno', 'Desempeño', 'jefe,gerente,rrhh,direccion']] },
   { g: 'Liquidación', items: [['/liquidaciones', 'Liquidaciones', 'gerente,rrhh,direccion'], ['/convenios', 'Convenios y paritarias', 'rrhh'],
@@ -81,6 +82,7 @@ export default function App() {
           <Route path="/mis-recibos" element={<MisRecibos />} />
           <Route path="/mis-objetivos" element={<MisObjetivos />} />
           <Route path="/recorrido" element={<Recorrido usuario={usuario} />} />
+          <Route path="/presupuesto" element={<Presupuesto usuario={usuario} />} />
           <Route path="/tablero" element={<Tablero usuario={usuario} />} />
           <Route path="/aprobaciones" element={<Aprobaciones usuario={usuario} />} />
           <Route path="/asistencia" element={<Asistencia usuario={usuario} />} />

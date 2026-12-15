@@ -332,3 +332,70 @@ def test_importar_organigrama():
     assert r.status_code == 200, r.text
     adv = " ".join(client.get(f"/api/liquidaciones/{lid}", headers=h).json()["advertencias"])
     assert "legajo(s) sin fecha de ingreso" in adv
+
+
+def test_presupuesto_de_personal():
+    """Propuesta desde la última liquidación, ajuste de una celda, aprobación de la Dirección (bloquea cambios), reapertura
+    y comparación contra lo liquidado en el mismo mes."""
+    from app.presupuesto import ejercicio_de, meses_ejercicio
+    db = SessionLocal()   # otro usuario de la Dirección: el de la demo ya tiene segundo factor (test_login_bloqueo_y_totp)
+    if not db.scalars(select(Usuario).where(Usuario.email == "dir.ppto@desab.local")).first():
+        crear_usuario(db, "dir.ppto@desab.local", "direccion")
+        db.flush()
+        u = db.scalars(select(Usuario).where(Usuario.email == "dir.ppto@desab.local")).first()
+        u.password_hash, u.debe_cambiar_clave = hash_password(CLAVE), False
+        db.commit()
+    db.close()
+    rrhh_h, dir_h, ger_h = login("rrhh@desab.demo"), login("dir.ppto@desab.local"), login("gerente@desab.demo")
+    periodo = "2026-09"
+    liq = client.post("/api/liquidaciones", headers=rrhh_h, json={"periodo": periodo, "fecha_pago": "2026-10-05"}).json()
+    assert client.post(f"/api/liquidaciones/{liq['id']}/calcular", headers=rrhh_h).status_code == 200
+    ej = ejercicio_de(periodo)
+    assert ej == 2027 and meses_ejercicio(ej)[0] == "2026-07" and meses_ejercicio(ej)[-1] == "2027-06"
+    # sin presupuesto: se ve lo real, nada para aprobar
+    v = client.get(f"/api/presupuesto/personal?ejercicio={ej}", headers=dir_h).json()
+    assert v["estado"] is None and v["total"]["real"] > 0
+    assert client.post("/api/presupuesto/personal/aprobar", headers=dir_h, json={"ejercicio": ej}).status_code == 409
+    # el gerente no propone; RRHH sí, con un aumento de 10 % en enero
+    assert client.post("/api/presupuesto/personal/proponer", headers=ger_h, json={"ejercicio": ej}).status_code == 403
+    r = client.post("/api/presupuesto/personal/proponer", headers=rrhh_h,
+                    json={"ejercicio": ej, "aumentos": {"2027-01": 10}, "base": periodo})
+    assert r.status_code == 200, r.text
+    v = r.json()
+    assert v["estado"] == "borrador" and v["base"] == periodo
+    t = v["por_mes"]
+    # con la base en septiembre y sin aumentos antes, el presupuesto de septiembre es lo liquidado de la dotación activa
+    assert abs(t["2026-07"]["ppto"] - t["2026-09"]["ppto"]) < 0.01
+    assert abs(t["2027-01"]["ppto"] / t["2026-11"]["ppto"] - 1.10) < 1e-6        # aumento de enero
+    assert abs(t["2026-12"]["ppto"] / t["2026-11"]["ppto"] - 1.50) < 1e-6        # aguinaldo de diciembre
+    assert periodo in v["meses_con_real"]
+    assert abs(v["total"]["ppto"] - sum(t[m]["ppto"] for m in v["meses_con_real"])) < 0.01   # mismos meses que lo real
+    assert v["total"]["anual"] > t["2026-07"]["ppto"] * 12   # aumentos y aguinaldos
+    # ajuste de una celda, con auditoría
+    s0 = v["sucursales"][0]
+    r = client.post("/api/presupuesto/personal/celda", headers=rrhh_h,
+                    json={"ejercicio": ej, "periodo": periodo, "sucursal_id": s0["id"], "personas": 9, "costo": 1000})
+    assert r.status_code == 200
+    s1 = next(s for s in r.json()["sucursales"] if s["id"] == s0["id"])
+    assert s1["meses"][periodo]["ppto_personas"] == 9 and s1["meses"][periodo]["ppto_costo"] == 1000
+    assert s1["desvio"] == round(s1["real"] - s1["ppto"], 2)
+    # la pantalla genérica de parámetros no lo puede tocar
+    assert client.put("/api/parametros/presupuesto_personal", headers=rrhh_h, json={"valor": {}}).status_code == 409
+    # aprueba la Dirección; aprobado no se cambia; sólo la Dirección lo reabre, con motivo
+    assert client.post("/api/presupuesto/personal/aprobar", headers=rrhh_h, json={"ejercicio": ej}).status_code == 403
+    r = client.post("/api/presupuesto/personal/aprobar", headers=dir_h, json={"ejercicio": ej})
+    assert r.json()["estado"] == "aprobado" and r.json()["aprobado_por"] == "dir.ppto@desab.local"
+    assert client.post("/api/presupuesto/personal/celda", headers=rrhh_h,
+                       json={"ejercicio": ej, "periodo": periodo, "sucursal_id": s0["id"], "costo": 5}).status_code == 409
+    assert client.post("/api/presupuesto/personal/proponer", headers=rrhh_h, json={"ejercicio": ej}).status_code == 409
+    assert client.post("/api/presupuesto/personal/reabrir", headers=dir_h, json={"ejercicio": ej}).status_code == 422
+    r = client.post("/api/presupuesto/personal/reabrir", headers=dir_h, json={"ejercicio": ej, "motivo": "Paritaria nueva"})
+    assert r.json()["estado"] == "borrador"
+    # el tablero del mes trae el presupuesto de cada sucursal
+    m = client.get(f"/api/tablero/mes?periodo={periodo}", headers=dir_h).json()
+    f = next(x for x in m["sucursales"] if x["sucursal_id"] == s0["id"])
+    assert f["costo_ppto"] == 1000 and f["personas_ppto"] == 9 and f["personas"] == (s1["meses"][periodo]["real_personas"] or 0)
+    # el gerente ve sólo sus sucursales
+    vg = client.get(f"/api/presupuesto/personal?ejercicio={ej}", headers=ger_h).json()
+    assert vg["puede_editar"] is False and {s["id"] for s in vg["sucursales"]} <= {3, 4, 13, 54}
+    assert client.get("/api/auditoria", headers=dir_h).json()["integridad_ok"] is True

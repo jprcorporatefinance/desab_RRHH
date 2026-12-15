@@ -14,7 +14,7 @@ from .config import settings
 from .db import Base, SessionLocal, engine
 from .params import asegurar_parametros
 from .routers import (asistencia, auth, comunicacion, desempeno, integraciones, liquidaciones, novedades, personal,
-                      reuniones, tablero)
+                      reuniones, tablero, presupuesto)
 
 log = logging.getLogger("rrhh")
 VERSION = "1.1.0"
@@ -41,7 +41,8 @@ async def error_general(request: Request, exc: Exception):
     return JSONResponse(status_code=500, content={"detail": "Error interno. Quedó registrado para revisión."})
 
 
-for r in (auth, personal, asistencia, novedades, liquidaciones, tablero, desempeno, integraciones, reuniones, comunicacion):
+for r in (auth, personal, asistencia, novedades, liquidaciones, tablero, desempeno, integraciones, reuniones, comunicacion,
+          presupuesto):
     app.include_router(r.router)
 
 

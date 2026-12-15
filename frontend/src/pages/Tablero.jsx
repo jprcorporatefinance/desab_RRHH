@@ -69,10 +69,12 @@ export default function Tablero({ usuario }) {
           {['rrhh', 'admin'].includes(usuario.rol) && <Accion onClick={() => api.post(`/api/integraciones/clarion/margen?periodo=${periodo}`)}>Traer margen bruto de Clarion</Accion>}</div>
         {mes && <Tabla filas={mes.sucursales} cols={[{ t: 'Sucursal', k: 'sucursal' }, { t: 'Horas', k: 'horas', n: true },
           { t: 'Teóricas', k: 'horas_teoricas', n: true }, { t: 'Extras', k: 'horas_extra', n: true }, { t: 'Ausentismo %', k: 'ausentismo_pct', n: true },
-          { t: 'Costo laboral', k: 'costo_laboral', r: (s) => pesos(s.costo_laboral), n: true }, { t: 'Margen bruto', k: 'margen_bruto', r: (s) => pesos(s.margen_bruto), n: true },
+          { t: 'Costo laboral', k: 'costo_laboral', r: (s) => pesos(s.costo_laboral), n: true }, { t: 'Presupuesto', k: 'costo_ppto', r: (s) => pesos(s.costo_ppto), n: true },
+          { t: 'Desvío', k: 'costo_desvio_pct', n: true, r: (s) => s.costo_desvio_pct == null ? '—' : <span style={{ color: s.costo_desvio_pct > 0 ? 'var(--bad)' : 'var(--good)', whiteSpace: 'nowrap' }}>{s.costo_desvio_pct > 0 ? '+' : ''}{s.costo_desvio_pct} %</span> },
+          { t: 'Personas', n: true, r: (s) => s.personas == null && s.personas_ppto == null ? '—' : <>{s.personas ?? '—'}{s.personas_ppto != null && <span className="muted"> / {s.personas_ppto}</span>}</> }, { t: 'Margen bruto', k: 'margen_bruto', r: (s) => pesos(s.margen_bruto), n: true },
           { t: 'Costo / margen', n: true, r: (s) => s.costo_sobre_margen_pct == null ? '—' : <Pill v={s.costo_sobre_margen_pct > mes.objetivo_costo_sobre_margen_pct ? 'rechazada' : 'ok'} /> },
           { t: '%', k: 'costo_sobre_margen_pct', n: true }]} />}
-        <p className="small muted">Objetivo de la Dirección: costo laboral ≤ 11% del margen bruto.</p>
+        <p className="small muted">Objetivo de la Dirección: costo laboral ≤ 11% del margen bruto. Presupuesto y personas presupuestadas: <Link to="/presupuesto">Presupuesto de personal</Link> (personas con recibo / presupuestadas).</p>
       </div>}
       {tab === 'alertas' && alertas && <div className="card"><Tabla filas={Object.entries(alertas).map(([k, v]) => ({ k, v: Array.isArray(v) ? (v.join(', ') || 0) : v }))}
         cols={[{ t: 'Control', r: (a) => a.k.replaceAll('_', ' ') }, { t: 'Cantidad', k: 'v', n: true }]} /></div>}
