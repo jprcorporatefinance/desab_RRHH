@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from ..asistencia import TZ, _aware, _licencia, feriado_de
 from ..db import get_db
 from ..models import (AgenteRed, Certificado, Dispositivo, DocumentoLegajo, Empleado, Fichada, JornadaDia, Liquidacion,
-                      Novedad, PresenciaRed, Recibo, Usuario)
+                      Novedad, PresenciaRed, Recibo, Sucursal, Usuario)
 from ..security import ids_a_cargo, requiere
 
 router = APIRouter(prefix="/api/tablero", tags=["tablero"])
@@ -128,7 +128,29 @@ def mes(periodo: str, u: Usuario = Depends(requiere("gerente", "rrhh", "direccio
                                        "costo_sobre_margen_pct": None})
             f["costo_laboral"] = str(Decimal(f["costo_laboral"]) + Decimal(r.remunerativo) + Decimal(r.no_remunerativo)
                                      + Decimal(r.contribuciones))
+    # presupuesto de personal del mes (15/12/2026) y personas con recibo en la mensual
+    from ..presupuesto import CLAVE as PP_CLAVE, del_mes
+    ppto = del_mes(get_param(db, PP_CLAVE) or {}, periodo)
+    personas: dict[int, set] = {}
+    for liq in liqs:
+        if liq.tipo == "MENSUAL":
+            for r in liq.recibos:
+                if visibles is None or r.empleado_id in visibles:
+                    personas.setdefault(r.snapshot.get("sucursal_id"), set()).add(r.empleado_id)
+    if visibles is None:   # una sucursal presupuestada sin horas ni recibos en el mes también se muestra (costo 0 contra su presupuesto)
+        for sid in ppto:
+            if sid not in filas:
+                s = db.get(Sucursal, sid)
+                filas[sid] = {"sucursal_id": sid, "sucursal": s.nombre if s else f"Sucursal {sid}", "horas": 0.0,
+                              "horas_teoricas": 0.0, "horas_extra": 0.0, "dias_ausente": 0, "dias_esperados": 0,
+                              "tardanzas": 0, "costo_laboral": "0", "margen_bruto": None, "costo_sobre_margen_pct": None}
     for sid, f in filas.items():
+        p = ppto.get(sid) if sid is not None else None
+        f["costo_ppto"] = p.get("costo") if p else None
+        f["personas_ppto"] = p.get("personas") if p else None
+        f["personas"] = len(personas.get(sid, ())) if liqs else None
+        f["costo_desvio_pct"] = (round(100 * (float(f["costo_laboral"]) - p["costo"]) / p["costo"], 1)
+                                 if p and p.get("costo") and liqs else None)
         f["ausentismo_pct"] = round(100 * f["dias_ausente"] / f["dias_esperados"], 1) if f["dias_esperados"] else 0
         for k in ("horas", "horas_teoricas", "horas_extra"):
             f[k] = round(f[k], 1)

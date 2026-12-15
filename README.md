@@ -130,6 +130,10 @@ A eso se suman los ajustes del parámetro `feriados_ajustes`: no laborables por 
 - **Vendedores**: ventas, margen, clientes nuevos, retenidos y perdidos, y tasa de retención.
 - **Legajo completo**: documentación escaneada, requisitos de ingreso, puesto y manual de procedimientos, plan de carrera, evaluaciones, recibos e historial.
 - **Procedimientos con lista de control**: ingreso (alta temprana), egreso (baja), liquidación mensual (LSD, F.931, VEP) y SAC.
+- **Presupuesto de personal** (pantalla «Presupuesto de personal»): dotación y costo laboral por sucursal y mes del ejercicio (julio a junio), contra lo liquidado.
+  - RRHH lo propone desde datos reales: la dotación activa de cada sucursal por el costo por persona de una liquidación mensual, con los aumentos de paritaria mes a mes y medio mes de aguinaldo en junio y diciembre. Después lo ajusta celda por celda.
+  - La Dirección lo aprueba. Aprobado no se modifica; sólo la Dirección lo reabre, con motivo. Todo queda en la auditoría.
+  - Se compara en los mismos meses (los que tienen liquidación): costo liquidado contra presupuestado, desvío y personas con recibo contra presupuestadas. El tablero «Mes por sucursal» muestra el presupuesto de cada sucursal.
 - **Reuniones**: se cargan con objetivo, agenda, duración y participantes.
   - Cada participante entra con su usuario y la app graba **su** micrófono, así cada frase de la transcripción queda a su nombre. También se puede grabar la sala con un solo micrófono y asignar las voces después.
   - La transcripción usa Whisper, idealmente alojado en el servidor de DESAB.
@@ -165,8 +169,8 @@ docker compose cp rrhh-api:/tmp/claves.csv ./claves_provisorias.csv    # reparti
 - **Organigrama:** la semilla `backend/app/semilla/organigrama_desab.json` carga 119 personas, 54 puestos, los jefes y
   120 usuarios (incluye `jpr`, consultor externo, admin hasta el 31/12/2026). No trae DNI, CUIL, ingreso, CBU ni sueldos:
   se completan en cada legajo. Las claves se generan al importar y se cambian al primer ingreso.
-- **Pruebas:** `cd backend && python -m pytest tests` (20 pruebas: motor, egreso, feriados, fórmulas, recorrido de punta
-  a punta, vigencias de parámetros, muro, vencimiento de usuarios e importación del organigrama).
+- **Pruebas:** `cd backend && python -m pytest tests` (21 pruebas: motor, egreso, feriados, fórmulas, recorrido de punta
+  a punta, vigencias de parámetros, muro, vencimiento de usuarios, importación del organigrama y presupuesto de personal).
 - Para probar sin datos reales: `python -m app.seed --demo` (personas ficticias).
 
 ---

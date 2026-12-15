@@ -77,6 +77,8 @@ DEFAULTS: dict[str, tuple[object, str]] = {
                "Formatos de archivo de pago de haberes por banco y cuenta de Clarion desde la que se pagan los sueldos."),
     "margen_bruto": ({}, "Margen bruto por período y sucursal {\"2026-11\": {\"4\": 123456.78}} para medir costo "
                          "laboral / margen contra el objetivo de 11%. Se carga desde Clarion."),
+    "presupuesto_personal": ({}, "Presupuesto de personal por ejercicio (julio a junio): dotación y costo laboral por sucursal y "
+                                 "mes. Se propone desde la última liquidación en Presupuesto de personal y lo aprueba la Dirección."),
     "indice_valor": ({"pesos": {"objetivos": 50, "asistencia": 15, "productividad": 20, "hitos": 15},
                       "puestos_con_actividad_erp": ["Administrativo", "Facturación", "Tesorería", "Compras", "Cuentas corrientes"]},
                      "Ponderación del índice de aporte de valor (visible sólo para la Dirección)."),

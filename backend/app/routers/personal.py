@@ -689,6 +689,8 @@ def guardar_parametro(clave: str, datos: ParamIn, request: Request, u: Usuario =
                       db: Session = Depends(get_db)):
     if clave not in DEFAULTS:
         raise HTTPException(404, "Parámetro inexistente")
+    if clave == "presupuesto_personal":   # tiene su circuito: propuesta de RRHH y aprobación de la Dirección
+        raise HTTPException(409, "El presupuesto de personal se edita en «Presupuesto de personal», donde lo aprueba la Dirección.")
     try:
         validar_vigencias(datos.valor)
     except ValueError as ex:
